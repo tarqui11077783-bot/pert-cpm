@@ -1,0 +1,1428 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>PERT-CPM Planner</title>
+
+<style>
+:root{
+    --bg:#f5f7fa;
+    --card:#ffffff;
+    --text:#17202a;
+    --muted:#6b7280;
+    --border:#e5e7eb;
+    --primary:#2563eb;
+    --primary-light:#eff6ff;
+    --danger:#dc2626;
+    --success:#16a34a;
+    --warning:#d97706;
+    --critical:#ef4444;
+    --noncritical:#60a5fa;
+    --radius:14px;
+    --shadow:0 4px 20px rgba(0,0,0,.06);
+}
+
+*{
+    box-sizing:border-box;
+}
+
+body{
+    margin:0;
+    font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+    background:var(--bg);
+    color:var(--text);
+}
+
+.container{
+    max-width:1500px;
+    margin:auto;
+    padding:24px;
+}
+
+header{
+    margin-bottom:22px;
+}
+
+header h1{
+    margin:0 0 5px;
+    font-size:28px;
+    letter-spacing:-.5px;
+}
+
+header p{
+    margin:0;
+    color:var(--muted);
+}
+
+.toolbar{
+    display:flex;
+    flex-wrap:wrap;
+    gap:10px;
+    margin-bottom:18px;
+}
+
+button{
+    border:0;
+    border-radius:9px;
+    padding:10px 15px;
+    font-weight:600;
+    cursor:pointer;
+    transition:.2s;
+}
+
+button:hover{
+    transform:translateY(-1px);
+}
+
+.btn-primary{
+    background:var(--primary);
+    color:white;
+}
+
+.btn-secondary{
+    background:white;
+    color:var(--text);
+    border:1px solid var(--border);
+}
+
+.btn-danger{
+    background:#fee2e2;
+    color:#991b1b;
+}
+
+.dashboard{
+    display:grid;
+    grid-template-columns:repeat(4,1fr);
+    gap:14px;
+    margin-bottom:18px;
+}
+
+.metric{
+    background:var(--card);
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    padding:18px;
+    box-shadow:var(--shadow);
+}
+
+.metric span{
+    display:block;
+    color:var(--muted);
+    font-size:13px;
+    margin-bottom:6px;
+}
+
+.metric strong{
+    font-size:25px;
+}
+
+.card{
+    background:var(--card);
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    box-shadow:var(--shadow);
+    margin-bottom:18px;
+    overflow:hidden;
+}
+
+.card-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    padding:16px 18px;
+    border-bottom:1px solid var(--border);
+}
+
+.card-header h2{
+    font-size:17px;
+    margin:0;
+}
+
+.card-header small{
+    color:var(--muted);
+}
+
+.table-wrapper{
+    overflow:auto;
+}
+
+table{
+    width:100%;
+    border-collapse:collapse;
+    min-width:1150px;
+}
+
+th{
+    background:#f9fafb;
+    color:#4b5563;
+    font-size:12px;
+    text-transform:uppercase;
+    letter-spacing:.3px;
+    white-space:nowrap;
+}
+
+th,td{
+    padding:9px 8px;
+    border-bottom:1px solid var(--border);
+    text-align:center;
+}
+
+td:first-child,
+th:first-child{
+    text-align:left;
+}
+
+input{
+    width:100%;
+    min-width:60px;
+    border:1px solid var(--border);
+    border-radius:7px;
+    padding:8px;
+    outline:none;
+    background:white;
+    color:var(--text);
+}
+
+input:focus{
+    border-color:var(--primary);
+    box-shadow:0 0 0 3px rgba(37,99,235,.1);
+}
+
+.activity-name{
+    min-width:150px;
+}
+
+.dependencies{
+    min-width:130px;
+}
+
+.delete-row{
+    color:var(--danger);
+    background:#fff1f2;
+    padding:7px 10px;
+}
+
+.critical-row{
+    background:#fff7f7;
+}
+
+.badge{
+    display:inline-block;
+    padding:4px 8px;
+    border-radius:999px;
+    font-size:11px;
+    font-weight:700;
+}
+
+.badge-critical{
+    background:#fee2e2;
+    color:#b91c1c;
+}
+
+.badge-normal{
+    background:#dbeafe;
+    color:#1d4ed8;
+}
+
+.gantt{
+    padding:18px;
+    overflow:auto;
+}
+
+.gantt-grid{
+    min-width:850px;
+}
+
+.gantt-header,
+.gantt-row{
+    display:grid;
+    grid-template-columns:180px 1fr;
+}
+
+.gantt-header{
+    margin-bottom:4px;
+}
+
+.gantt-label{
+    padding:7px;
+    font-size:12px;
+    font-weight:600;
+}
+
+.timeline{
+    position:relative;
+    display:grid;
+    grid-template-columns:repeat(var(--days), minmax(32px,1fr));
+}
+
+.day{
+    border-left:1px solid var(--border);
+    text-align:center;
+    font-size:10px;
+    color:var(--muted);
+    padding:7px 0;
+}
+
+.gantt-row{
+    min-height:42px;
+    border-top:1px solid var(--border);
+}
+
+.gantt-track{
+    position:relative;
+    background:
+        repeating-linear-gradient(
+            to right,
+            transparent 0,
+            transparent calc(100% / var(--days) - 1px),
+            #edf0f3 calc(100% / var(--days) - 1px),
+            #edf0f3 calc(100% / var(--days))
+        );
+}
+
+.bar{
+    position:absolute;
+    top:8px;
+    height:25px;
+    border-radius:6px;
+    display:flex;
+    align-items:center;
+    padding:0 7px;
+    color:white;
+    font-size:11px;
+    font-weight:700;
+    overflow:hidden;
+    white-space:nowrap;
+}
+
+.bar.critical{
+    background:var(--critical);
+}
+
+.bar.normal{
+    background:var(--noncritical);
+}
+
+.legend{
+    display:flex;
+    gap:18px;
+    margin-top:15px;
+    font-size:12px;
+    color:var(--muted);
+}
+
+.legend-item{
+    display:flex;
+    align-items:center;
+    gap:6px;
+}
+
+.dot{
+    width:11px;
+    height:11px;
+    border-radius:3px;
+}
+
+.dot-critical{
+    background:var(--critical);
+}
+
+.dot-normal{
+    background:var(--noncritical);
+}
+
+.summary{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:18px;
+}
+
+.summary-box{
+    padding:18px;
+}
+
+.summary-box h3{
+    margin-top:0;
+    font-size:15px;
+}
+
+.critical-path{
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    gap:8px;
+}
+
+.path-item{
+    background:#fee2e2;
+    color:#b91c1c;
+    padding:7px 10px;
+    border-radius:7px;
+    font-size:12px;
+    font-weight:700;
+}
+
+.arrow{
+    color:#9ca3af;
+}
+
+.message{
+    padding:12px 16px;
+    border-radius:9px;
+    margin-bottom:15px;
+    display:none;
+    font-size:13px;
+}
+
+.message.error{
+    display:block;
+    background:#fee2e2;
+    color:#991b1b;
+}
+
+.message.success{
+    display:block;
+    background:#dcfce7;
+    color:#166534;
+}
+
+@media(max-width:900px){
+    .dashboard{
+        grid-template-columns:repeat(2,1fr);
+    }
+
+    .summary{
+        grid-template-columns:1fr;
+    }
+}
+
+@media(max-width:550px){
+    .container{
+        padding:14px;
+    }
+
+    .dashboard{
+        grid-template-columns:1fr;
+    }
+
+    header h1{
+        font-size:23px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<header>
+    <h1>PERT-CPM Planner</h1>
+    <p>Planificación, ruta crítica y cronograma del proyecto</p>
+</header>
+
+<div id="message" class="message"></div>
+
+<div class="toolbar">
+    <button class="btn-primary" onclick="addActivity()">
+        + Agregar actividad
+    </button>
+
+    <button class="btn-secondary" onclick="calculate()">
+        ↻ Calcular
+    </button>
+
+    <button class="btn-secondary" onclick="loadExample()">
+        Cargar ejemplo
+    </button>
+
+    <button class="btn-danger" onclick="clearAll()">
+        Limpiar
+    </button>
+</div>
+
+<section class="dashboard">
+
+    <div class="metric">
+        <span>Actividades</span>
+        <strong id="totalActivities">0</strong>
+    </div>
+
+    <div class="metric">
+        <span>Duración del proyecto</span>
+        <strong id="projectDuration">0</strong>
+    </div>
+
+    <div class="metric">
+        <span>Actividades críticas</span>
+        <strong id="criticalActivities">0</strong>
+    </div>
+
+    <div class="metric">
+        <span>Holgura total</span>
+        <strong id="totalSlack">0</strong>
+    </div>
+
+</section>
+
+<section class="card">
+
+    <div class="card-header">
+        <div>
+            <h2>Tabla de actividades</h2>
+            <small>Modifica cualquier valor y vuelve a calcular</small>
+        </div>
+    </div>
+
+    <div class="table-wrapper">
+
+        <table id="activityTable">
+
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Actividad</th>
+                    <th>Predecesoras</th>
+                    <th>Optimista O</th>
+                    <th>Más probable M</th>
+                    <th>Pesimista P</th>
+                    <th>TE</th>
+                    <th>σ</th>
+                    <th>Varianza</th>
+                    <th>ES</th>
+                    <th>EF</th>
+                    <th>LS</th>
+                    <th>LF</th>
+                    <th>Holgura</th>
+                    <th>Estado</th>
+                    <th></th>
+                </tr>
+            </thead>
+
+            <tbody id="activityBody"></tbody>
+
+        </table>
+
+    </div>
+
+</section>
+
+<section class="card">
+
+    <div class="card-header">
+        <div>
+            <h2>Diagrama de Gantt</h2>
+            <small id="ganttDuration">Duración: 0</small>
+        </div>
+    </div>
+
+    <div id="gantt" class="gantt"></div>
+
+</section>
+
+<section class="card">
+
+    <div class="card-header">
+        <h2>Ruta crítica</h2>
+    </div>
+
+    <div class="summary-box">
+
+        <div id="criticalPath" class="critical-path">
+            -
+        </div>
+
+    </div>
+
+</section>
+
+<section class="card">
+
+    <div class="card-header">
+        <h2>Interpretación PERT</h2>
+    </div>
+
+    <div class="summary-box">
+
+        <p>
+            <strong>Tiempo esperado:</strong>
+            TE = (O + 4M + P) / 6
+        </p>
+
+        <p>
+            <strong>Desviación estándar:</strong>
+            σ = (P − O) / 6
+        </p>
+
+        <p>
+            <strong>Varianza:</strong>
+            σ² = ((P − O) / 6)²
+        </p>
+
+        <p>
+            Las actividades con <strong>holgura igual a 0</strong>
+            forman la ruta crítica.
+        </p>
+
+    </div>
+
+</section>
+
+</div>
+
+<script>
+
+let activities = [];
+
+const exampleData = [
+    {
+        id:"A",
+        name:"Inicio del proyecto",
+        predecessors:[],
+        optimistic:2,
+        mostLikely:3,
+        pessimistic:4
+    },
+    {
+        id:"B",
+        name:"Planificación",
+        predecessors:["A"],
+        optimistic:3,
+        mostLikely:5,
+        pessimistic:8
+    },
+    {
+        id:"C",
+        name:"Diseño",
+        predecessors:["A"],
+        optimistic:2,
+        mostLikely:4,
+        pessimistic:6
+    },
+    {
+        id:"D",
+        name:"Compra de materiales",
+        predecessors:["B"],
+        optimistic:3,
+        mostLikely:4,
+        pessimistic:7
+    },
+    {
+        id:"E",
+        name:"Producción",
+        predecessors:["C","D"],
+        optimistic:5,
+        mostLikely:7,
+        pessimistic:10
+    },
+    {
+        id:"F",
+        name:"Control de calidad",
+        predecessors:["E"],
+        optimistic:2,
+        mostLikely:3,
+        pessimistic:5
+    },
+    {
+        id:"G",
+        name:"Entrega",
+        predecessors:["F"],
+        optimistic:1,
+        mostLikely:2,
+        pessimistic:3
+    }
+];
+
+
+/* =========================
+   UTILIDADES
+========================= */
+
+function num(value){
+    const n = Number(value);
+    return Number.isFinite(n) && n >= 0 ? n : 0;
+}
+
+function round(value){
+    return Math.round(value * 100) / 100;
+}
+
+function showMessage(text,type="success"){
+    const box = document.getElementById("message");
+
+    box.textContent = text;
+    box.className = "message " + type;
+
+    setTimeout(()=>{
+        box.className = "message";
+    },3500);
+}
+
+
+/* =========================
+   TABLA
+========================= */
+
+function renderTable(){
+
+    const body = document.getElementById("activityBody");
+
+    body.innerHTML = "";
+
+    activities.forEach((a,index)=>{
+
+        const tr = document.createElement("tr");
+
+        tr.dataset.index = index;
+
+        tr.innerHTML = `
+
+            <td>
+                <strong>${a.id}</strong>
+            </td>
+
+            <td>
+                <input
+                    class="activity-name"
+                    value="${escapeHTML(a.name)}"
+                    onchange="updateActivity(${index},'name',this.value)"
+                >
+            </td>
+
+            <td>
+                <input
+                    class="dependencies"
+                    value="${a.predecessors.join(',')}"
+                    placeholder="A,B"
+                    onchange="updatePredecessors(${index},this.value)"
+                >
+            </td>
+
+            <td>
+                <input
+                    type="number"
+                    min="0"
+                    step="0.1"
+                    value="${a.optimistic}"
+                    onchange="updateActivity(${index},'optimistic',this.value)"
+                >
+            </td>
+
+            <td>
+                <input
+                    type="number"
+                    min="0"
+                    step="0.1"
+                    value="${a.mostLikely}"
+                    onchange="updateActivity(${index},'mostLikely',this.value)"
+                >
+            </td>
+
+            <td>
+                <input
+                    type="number"
+                    min="0"
+                    step="0.1"
+                    value="${a.pessimistic}"
+                    onchange="updateActivity(${index},'pessimistic',this.value)"
+                >
+            </td>
+
+            <td class="te">-</td>
+            <td class="sigma">-</td>
+            <td class="variance">-</td>
+            <td class="es">-</td>
+            <td class="ef">-</td>
+            <td class="ls">-</td>
+            <td class="lf">-</td>
+            <td class="slack">-</td>
+            <td class="status">-</td>
+
+            <td>
+                <button
+                    class="delete-row"
+                    onclick="deleteActivity(${index})"
+                >
+                    ×
+                </button>
+            </td>
+        `;
+
+        body.appendChild(tr);
+    });
+
+    calculate();
+}
+
+
+function escapeHTML(value){
+
+    return String(value)
+        .replaceAll("&","&amp;")
+        .replaceAll("<","&lt;")
+        .replaceAll(">","&gt;")
+        .replaceAll('"',"&quot;")
+        .replaceAll("'","&#039;");
+}
+
+
+function updateActivity(index,field,value){
+
+    if([
+        "optimistic",
+        "mostLikely",
+        "pessimistic"
+    ].includes(field)){
+        activities[index][field] = num(value);
+    }else{
+        activities[index][field] = value;
+    }
+
+    calculate();
+}
+
+
+function updatePredecessors(index,value){
+
+    activities[index].predecessors = value
+        .split(",")
+        .map(x => x.trim().toUpperCase())
+        .filter(Boolean);
+
+    calculate();
+}
+
+
+function addActivity(){
+
+    const used = new Set(activities.map(a => a.id));
+
+    let id = "";
+
+    for(let i=0;i<26;i++){
+
+        const candidate = String.fromCharCode(65+i);
+
+        if(!used.has(candidate)){
+            id = candidate;
+            break;
+        }
+    }
+
+    if(!id){
+        id = "A" + (activities.length + 1);
+    }
+
+    activities.push({
+
+        id,
+        name:"Nueva actividad",
+        predecessors:[],
+        optimistic:1,
+        mostLikely:2,
+        pessimistic:3
+
+    });
+
+    renderTable();
+}
+
+
+function deleteActivity(index){
+
+    const removed = activities[index].id;
+
+    activities.splice(index,1);
+
+    activities.forEach(a=>{
+        a.predecessors =
+            a.predecessors.filter(p=>p !== removed);
+    });
+
+    renderTable();
+}
+
+
+/* =========================
+   PERT
+========================= */
+
+function calculatePERT(activity){
+
+    const O = num(activity.optimistic);
+    const M = num(activity.mostLikely);
+    const P = num(activity.pessimistic);
+
+    const expected =
+        (O + 4*M + P) / 6;
+
+    const sigma =
+        (P - O) / 6;
+
+    const variance =
+        sigma * sigma;
+
+    return {
+        duration:round(expected),
+        sigma:round(sigma),
+        variance:round(variance)
+    };
+}
+
+
+/* =========================
+   VALIDACIÓN
+========================= */
+
+function validateActivities(){
+
+    const ids = new Set(
+        activities.map(a=>a.id)
+    );
+
+    for(const a of activities){
+
+        for(const p of a.predecessors){
+
+            if(!ids.has(p)){
+                throw new Error(
+                    `La actividad ${a.id} depende de "${p}", pero esa actividad no existe.`
+                );
+            }
+
+            if(p === a.id){
+                throw new Error(
+                    `La actividad ${a.id} no puede depender de sí misma.`
+                );
+            }
+        }
+
+        const {optimistic,mostLikely,pessimistic} = a;
+
+        if(
+            optimistic < 0 ||
+            mostLikely < 0 ||
+            pessimistic < 0
+        ){
+            throw new Error(
+                `Los tiempos de ${a.id} no pueden ser negativos.`
+            );
+        }
+
+        if(
+            optimistic > mostLikely ||
+            mostLikely > pessimistic
+        ){
+            throw new Error(
+                `En ${a.id} debe cumplirse O ≤ M ≤ P.`
+            );
+        }
+    }
+}
+
+
+/* =========================
+   ORDEN TOPOLÓGICO
+========================= */
+
+function topologicalSort(){
+
+    const indegree = new Map();
+
+    activities.forEach(a=>{
+        indegree.set(a.id,a.predecessors.length);
+    });
+
+    const queue =
+        activities
+        .filter(a=>indegree.get(a.id)===0)
+        .map(a=>a.id);
+
+    const order = [];
+
+    while(queue.length){
+
+        const id = queue.shift();
+
+        order.push(id);
+
+        activities.forEach(a=>{
+
+            if(a.predecessors.includes(id)){
+
+                indegree.set(
+                    a.id,
+                    indegree.get(a.id)-1
+                );
+
+                if(indegree.get(a.id)===0){
+                    queue.push(a.id);
+                }
+            }
+        });
+    }
+
+    if(order.length !== activities.length){
+
+        throw new Error(
+            "Se detectó un ciclo en las dependencias."
+        );
+    }
+
+    return order;
+}
+
+
+/* =========================
+   CPM
+========================= */
+
+function calculateCPM(){
+
+    const order = topologicalSort();
+
+    const map =
+        new Map(
+            activities.map(a=>[a.id,a])
+        );
+
+    /*
+       PASO HACIA ADELANTE
+       ES = máximo EF de predecesoras
+       EF = ES + duración
+    */
+
+    order.forEach(id=>{
+
+        const a = map.get(id);
+
+        const pert = calculatePERT(a);
+
+        a.duration = pert.duration;
+        a.sigma = pert.sigma;
+        a.variance = pert.variance;
+
+        a.es = 0;
+
+        for(const p of a.predecessors){
+
+            const pred = map.get(p);
+
+            a.es = Math.max(
+                a.es,
+                pred.ef
+            );
+        }
+
+        a.ef =
+            a.es + a.duration;
+    });
+
+
+    /*
+       DURACIÓN DEL PROYECTO
+    */
+
+    const projectDuration =
+        Math.max(
+            ...activities.map(a=>a.ef),
+            0
+        );
+
+
+    /*
+       PASO HACIA ATRÁS
+       LF = mínimo LS de sucesoras
+       LS = LF - duración
+    */
+
+    [...order].reverse().forEach(id=>{
+
+        const a = map.get(id);
+
+        const successors =
+            activities.filter(
+                x=>x.predecessors.includes(id)
+            );
+
+        if(successors.length===0){
+
+            a.lf = projectDuration;
+
+        }else{
+
+            a.lf =
+                Math.min(
+                    ...successors.map(x=>x.ls)
+                );
+        }
+
+        a.ls =
+            a.lf - a.duration;
+
+        a.slack =
+            round(a.ls - a.es);
+
+        a.critical =
+            Math.abs(a.slack) < 0.000001;
+    });
+
+
+    /*
+       RUTA CRÍTICA
+    */
+
+    const critical =
+        activities
+        .filter(a=>a.critical)
+        .sort((a,b)=>a.es-b.es);
+
+    return {
+        projectDuration,
+        critical
+    };
+}
+
+
+/* =========================
+   ACTUALIZAR TABLA
+========================= */
+
+function updateCalculatedTable(){
+
+    const rows =
+        document.querySelectorAll(
+            "#activityBody tr"
+        );
+
+    rows.forEach((row,index)=>{
+
+        const a = activities[index];
+
+        row.classList.toggle(
+            "critical-row",
+            a.critical
+        );
+
+        row.querySelector(".te").textContent =
+            a.duration.toFixed(2);
+
+        row.querySelector(".sigma").textContent =
+            a.sigma.toFixed(2);
+
+        row.querySelector(".variance").textContent =
+            a.variance.toFixed(2);
+
+        row.querySelector(".es").textContent =
+            a.es.toFixed(2);
+
+        row.querySelector(".ef").textContent =
+            a.ef.toFixed(2);
+
+        row.querySelector(".ls").textContent =
+            a.ls.toFixed(2);
+
+        row.querySelector(".lf").textContent =
+            a.lf.toFixed(2);
+
+        row.querySelector(".slack").textContent =
+            a.slack.toFixed(2);
+
+        row.querySelector(".status").innerHTML =
+            a.critical
+            ?
+            `<span class="badge badge-critical">CRÍTICA</span>`
+            :
+            `<span class="badge badge-normal">NO CRÍTICA</span>`;
+    });
+}
+
+
+/* =========================
+   GANTT
+========================= */
+
+function renderGantt(projectDuration){
+
+    const container =
+        document.getElementById("gantt");
+
+    if(!activities.length){
+
+        container.innerHTML =
+            "<p>No hay actividades.</p>";
+
+        return;
+    }
+
+    const days =
+        Math.max(
+            1,
+            Math.ceil(projectDuration)
+        );
+
+    let html = `
+        <div class="gantt-grid">
+
+            <div
+                class="gantt-header"
+            >
+
+                <div class="gantt-label">
+                    Actividad
+                </div>
+
+                <div
+                    class="timeline"
+                    style="--days:${days}"
+                >
+    `;
+
+    for(let i=0;i<days;i++){
+
+        html += `
+            <div class="day">
+                ${i + 1}
+            </div>
+        `;
+    }
+
+    html += `
+                </div>
+            </div>
+    `;
+
+
+    activities
+        .slice()
+        .sort((a,b)=>a.es-b.es)
+        .forEach(a=>{
+
+            const left =
+                (a.es / days) * 100;
+
+            const width =
+                (a.duration / days) * 100;
+
+            html += `
+
+                <div class="gantt-row">
+
+                    <div class="gantt-label">
+                        ${escapeHTML(a.id)}
+                        ·
+                        ${escapeHTML(a.name)}
+                    </div>
+
+                    <div
+                        class="gantt-track"
+                        style="--days:${days}"
+                    >
+
+                        <div
+                            class="bar ${a.critical ? "critical" : "normal"}"
+                            style="
+                                left:${left}%;
+                                width:${width}%;
+                            "
+                            title="
+                                ${a.id}
+                                | Inicio: ${a.es.toFixed(2)}
+                                | Fin: ${a.ef.toFixed(2)}
+                                | Duración: ${a.duration.toFixed(2)}
+                            "
+                        >
+                            ${a.duration.toFixed(2)}
+                        </div>
+
+                    </div>
+
+                </div>
+            `;
+        });
+
+
+    html += `
+        </div>
+
+        <div class="legend">
+
+            <div class="legend-item">
+                <span class="dot dot-critical"></span>
+                Actividad crítica
+            </div>
+
+            <div class="legend-item">
+                <span class="dot dot-normal"></span>
+                Actividad no crítica
+            </div>
+
+        </div>
+    `;
+
+    container.innerHTML = html;
+
+    document.getElementById("ganttDuration")
+        .textContent =
+        `Duración: ${projectDuration.toFixed(2)} unidades`;
+}
+
+
+/* =========================
+   RUTA CRÍTICA
+========================= */
+
+function renderCriticalPath(critical){
+
+    const box =
+        document.getElementById("criticalPath");
+
+    if(!critical.length){
+
+        box.textContent = "No existe ruta crítica.";
+
+        return;
+    }
+
+    box.innerHTML =
+        critical.map(
+            (a,index)=>{
+
+                const item =
+                    `<span class="path-item">${a.id}</span>`;
+
+                const arrow =
+                    index < critical.length-1
+                    ? `<span class="arrow">→</span>`
+                    : "";
+
+                return item + arrow;
+
+            }
+        ).join("");
+}
+
+
+/* =========================
+   CALCULAR TODO
+========================= */
+
+function calculate(){
+
+    try{
+
+        if(!activities.length){
+
+            document.getElementById("totalActivities")
+                .textContent = 0;
+
+            document.getElementById("projectDuration")
+                .textContent = 0;
+
+            document.getElementById("criticalActivities")
+                .textContent = 0;
+
+            document.getElementById("totalSlack")
+                .textContent = 0;
+
+            document.getElementById("gantt").innerHTML =
+                "<p>No hay actividades.</p>";
+
+            return;
+        }
+
+        validateActivities();
+
+        const result =
+            calculateCPM();
+
+        updateCalculatedTable();
+
+        document.getElementById("totalActivities")
+            .textContent =
+            activities.length;
+
+        document.getElementById("projectDuration")
+            .textContent =
+            result.projectDuration.toFixed(2);
+
+        document.getElementById("criticalActivities")
+            .textContent =
+            result.critical.length;
+
+        const slack =
+            activities.reduce(
+                (sum,a)=>sum+a.slack,
+                0
+            );
+
+        document.getElementById("totalSlack")
+            .textContent =
+            round(slack).toFixed(2);
+
+        renderGantt(
+            result.projectDuration
+        );
+
+        renderCriticalPath(
+            result.critical
+        );
+
+    }catch(error){
+
+        showMessage(
+            error.message,
+            "error"
+        );
+    }
+}
+
+
+/* =========================
+   DATOS DE EJEMPLO
+========================= */
+
+function loadExample(){
+
+    activities =
+        exampleData.map(a=>({
+            ...a,
+            predecessors:[...a.predecessors]
+        }));
+
+    renderTable();
+
+    showMessage(
+        "Ejemplo cargado correctamente."
+    );
+}
+
+
+/* =========================
+   LIMPIAR
+========================= */
+
+function clearAll(){
+
+    activities = [];
+
+    renderTable();
+
+    showMessage(
+        "Proyecto limpiado."
+    );
+}
+
+
+/* =========================
+   INICIALIZACIÓN
+========================= */
+
+loadExample();
+
+</script>
+
+</body>
+</html>
